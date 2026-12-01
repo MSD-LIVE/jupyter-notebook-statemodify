@@ -15,6 +15,9 @@ Base image (new): Python 3.13.18, numpy 2.5.4, pandas 3.1, pyarrow 26, setuptool
 - **`-std=legacy` added to the StateMod Fortran compile flags** (both basins, via the `sed` that already removes `-static`): StateMod's `getdiv.for` has a `FORMAT` with a missing comma (`1x a12`). The gfortran in the
   new base (15.2) rejects it at run time (`Fortran runtime error: Missing comma between descriptors`), so StateMod stopped right after reading the diversion station file. `-std=legacy` accepts it, as the older compiler did.
   Overriding `FC` on the make command line does not work (the makefile tests `$(FC)` for `gfortran` to choose source files and fails to link `time_`), hence the `sed` on the flags.
+- **Patch of statemodify's `hmm.py`**: `plot_res_quantiles` calls `plt.cm.get_cmap("BrBG")`, which matplotlib removed in 3.9 (base has 3.11), so the last Granby plot in N4 failed with
+  `AttributeError: module 'matplotlib.cm' has no attribute 'get_cmap'`. A `sed` changes that one call to `plt.colormaps["BrBG"]`; the build fails if the line is not found. matplotlib 3.8 has no Python 3.13 wheel,
+  so downgrading was not an option.
 - **Build-time check that the executables exist** (`statemod-17.0.3-gfortran-lin-64bit-o3` for Gunnison/San Juan, `statemod` for Upper Colorado). The Fortran steps end with `; exit 0`, so a failed compile used to go unnoticed.
 
 ## Data path
@@ -29,7 +32,6 @@ Nothing statemodify-specific beyond the base (Python, pip, certifi and OpenSSL c
 
 - [ ] `statemodify` is cloned from `main` (and the two StateMod repos from their default branches), unpinned, so builds change when those do.
 - [ ] `numpy<2` (statemodify) forces numpy 1.26.4, pandas 3.0.6, scipy 1.17.1 and leaves `tifffile` (needs numpy 2.1) broken (`pip check`); the notebooks do not use it. The `pyarrow<25` pin is another consequence. Ask the statemodify authors to support numpy 2.
-- [ ] Tell the statemodify authors about `pkg_resources` (setuptools 82+), and the StateMod authors about the missing comma in `getdiv.for` so `-std=legacy` can go.
+- [ ] Tell the statemodify authors about `pkg_resources` (setuptools 82+) and `plt.cm.get_cmap` (matplotlib 3.9+), and the StateMod authors about the missing comma in `getdiv.for`, so `-std=legacy`, `setuptools<82` and the `hmm.py` patch can go.
 - [ ] `-std=legacy` and `setuptools<82` apply to the whole image; other warnings from `-std=legacy` compiles were not reviewed. Results were not compared with the old image.
 - [ ] Not tested on AWS. Notebooks were run headless locally with the data mounted read-only at `/data` and `DATA_DIR=/data`, like AWS.
-- [ ] **N4 and N5 results not yet recorded here.** At the time of writing, N1, N2 and N3 had run to completion (exit 0) on the final image; N4 (Upper Colorado, many StateMod runs) was still running and N5 had not started. Check `N4`/`N5` before merging.

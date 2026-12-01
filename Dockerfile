@@ -46,6 +46,12 @@ RUN pip install "setuptools<82" "pyarrow<25" && python -c "import statemodify, p
 COPY ./makefile.statemod_gunnison_sjd /usr/src/statemodify/statemod_gunnison_sjd/src/main/fortran/makefile
 COPY ./makefile.statemod_upper_co /usr/src/statemodify/statemod_upper_co/src/main/fortran/makefile
 
+# statemodify hmm.py (plot_res_quantiles) calls plt.cm.get_cmap("BrBG"), which matplotlib removed in 3.9 (the 6.1.1 base ships 3.11):
+# "AttributeError: module 'matplotlib.cm' has no attribute 'get_cmap'" (N4 notebook). matplotlib 3.8 has no Python 3.13 wheel, so patch the
+# one call to the supported API. The build fails if the line is not found (remove this step once statemodify is fixed upstream).
+RUN sed -i 's/plt\.cm\.get_cmap("BrBG")/plt.colormaps["BrBG"]/' /usr/src/statemodify/statemodify/statemodify/hmm.py \
+    && grep -q 'plt.colormaps\["BrBG"\]' /usr/src/statemodify/statemodify/statemodify/hmm.py
+
 # -std=legacy: StateMod has a FORMAT with a missing comma (getdiv.for: "1x a12"). The gfortran in the 6.1.1 base (15.x) rejects it at
 # runtime ("Fortran runtime error: Missing comma between descriptors"); -std=legacy accepts it, as the older compiler did.
 # for Gunnison and San Juan Dolores
